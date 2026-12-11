@@ -4,6 +4,7 @@ import {
   FileDown,
   FilePenLine,
   Keyboard,
+  LayoutTemplate,
   Loader2,
   Redo2,
   Undo2,
@@ -23,6 +24,7 @@ interface TopbarProps {
   onRedo: () => void;
   onExport: () => void;
   onShowShortcuts: () => void;
+  onShowTemplates: () => void;
 }
 
 export function Topbar({
@@ -38,6 +40,7 @@ export function Topbar({
   onRedo,
   onExport,
   onShowShortcuts,
+  onShowTemplates,
 }: TopbarProps) {
   return (
     <header className="topbar">
@@ -88,6 +91,15 @@ export function Topbar({
             {overflowCount} tràn lề
           </div>
         )}
+        <button
+          type="button"
+          className="template-button"
+          onClick={onShowTemplates}
+          title="Chèn mẫu đề có sẵn"
+        >
+          <LayoutTemplate size={16} />
+          <span>Mẫu đề</span>
+        </button>
         <button type="button" className="shortcut-button" onClick={onShowShortcuts} title="Phím tắt">
           <Keyboard size={17} />
         </button>

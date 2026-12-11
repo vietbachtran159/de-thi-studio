@@ -16,6 +16,7 @@ import type {
 import { PAGE_HEIGHT_MM, PAGE_WIDTH_MM } from './types';
 import { createSampleDocument } from './data/sample';
 import { PRESET_MAP, instantiatePreset } from './data/presets';
+import { EXAM_TEMPLATES } from './data/templates';
 import { useDocumentHistory } from './hooks/useDocumentHistory';
 import {
   clamp,
@@ -34,6 +35,7 @@ import {
   ConfirmModal,
   ShortcutsModal,
   TableEditorModal,
+  TemplateModal,
   TextEditorModal,
 } from './components/EditorModals';
 
@@ -74,6 +76,7 @@ type ModalState =
   | { type: 'text'; elementId: string }
   | { type: 'table'; elementId: string }
   | { type: 'shortcuts' }
+  | { type: 'template' }
   | { type: 'confirm'; title: string; message: string; confirmLabel: string; action: () => void }
   | null;
 
@@ -587,6 +590,36 @@ export default function App() {
     handleSelect(ids, ui.activePageId, 'replace');
   }, [doc.elements, handleSelect, ui.activePageId]);
 
+  const insertTemplate = useCallback(
+    (templateId: string) => {
+      const template = EXAM_TEMPLATES.find((item) => item.id === templateId);
+      if (!template) return;
+      const created = template.create();
+      const pageMap = new Map(created.pages.map((page) => [page.id, uid('page')]));
+      const pages = created.pages.map((page) => ({ ...page, id: pageMap.get(page.id)! }));
+      const elements = created.elements.map((element) => ({
+        ...deepClone(element),
+        pageId: pageMap.get(element.pageId) ?? element.pageId,
+      }));
+      const activeIndex = doc.pages.findIndex((page) => page.id === ui.activePageId);
+      history.update((current) => {
+        const nextPages = [...current.pages];
+        nextPages.splice(Math.max(0, activeIndex + 1), 0, ...pages);
+        return { ...current, pages: nextPages, elements: [...current.elements, ...elements] };
+      });
+      setUi((current) => ({
+        ...current,
+        activePageId: pages[0]?.id ?? current.activePageId,
+        selectedIds: [],
+      }));
+      setModal(null);
+      showToast(
+        `Đã chèn “${template.name}” (${pages.length} trang). Nhấp đúp khung ảnh để tải ảnh.`,
+      );
+    },
+    [doc.pages, history, showToast, ui.activePageId],
+  );
+
   const nudgeSelection = useCallback(
     (dx: number, dy: number) => {
       const unlocked = selectedElements.filter((element) => !element.locked);
@@ -644,6 +677,20 @@ export default function App() {
     async (file: File) => {
       try {
         const dataUrl = await normalizeImageFile(file);
+        const selectedFrame =
+          ui.selectedIds.length === 1
+            ? doc.elements.find(
+                (element) =>
+                  element.id === ui.selectedIds[0] && element.type === 'image' && !element.src,
+              )
+            : undefined;
+        if (selectedFrame) {
+          updateElement(selectedFrame.id, (element) =>
+            element.type === 'image' ? { ...element, src: dataUrl } : element,
+          );
+          showToast('Đã đưa ảnh vào khung đang chọn.');
+          return;
+        }
         const dims = await imageDimensions(dataUrl);
         const maxWidth = 100;
         const maxHeight = 80;
@@ -678,7 +725,7 @@ export default function App() {
         showToast(error instanceof Error ? error.message : 'Không thể thêm ảnh.', 'error');
       }
     },
-    [doc.pages, history, selectIds, showToast, ui.activePageId],
+    [doc.elements, doc.pages, history, selectIds, showToast, ui.activePageId, ui.selectedIds, updateElement],
   );
 
   const handleReplaceImage = useCallback(
@@ -686,9 +733,7 @@ export default function App() {
       try {
         const dataUrl = await normalizeImageFile(file);
         updateElement(elementId, (element) =>
-          element.type === 'image'
-            ? { ...element, src: dataUrl, name: file.name.replace(/\.[^.]+$/, '') || element.name }
-            : element,
+          element.type === 'image' ? { ...element, src: dataUrl } : element,
         );
         showToast('Đã thay ảnh.');
       } catch (error) {
@@ -859,6 +904,7 @@ export default function App() {
         onRedo={history.redo}
         onExport={handleExport}
         onShowShortcuts={() => setModal({ type: 'shortcuts' })}
+        onShowTemplates={() => setModal({ type: 'template' })}
       />
 
       <div className="workspace">
@@ -955,6 +1001,10 @@ export default function App() {
       )}
 
       {modal?.type === 'shortcuts' && <ShortcutsModal onClose={() => setModal(null)} />}
+
+      {modal?.type === 'template' && (
+        <TemplateModal onClose={() => setModal(null)} onPick={insertTemplate} />
+      )}
 
       {modal?.type === 'confirm' && (
         <ConfirmModal

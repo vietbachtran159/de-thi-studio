@@ -142,4 +142,4 @@ export interface SmartGuide {
   y?: number;
 }
 
-export type PresetCategory = 'text' | 'math' | 'vietnamese' | 'image' | 'lines' | 'table';
+export type PresetCategory = 'blocks' | 'text' | 'math' | 'vietnamese' | 'image' | 'lines' | 'table';

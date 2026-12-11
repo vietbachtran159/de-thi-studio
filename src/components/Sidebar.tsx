@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Group, Layer, Rect, Stage } from 'react-konva';
 import {
   AlertTriangle,
+  Blocks,
   BookOpen,
   Calculator,
   ChevronDown,
@@ -88,6 +89,7 @@ const PRESET_ICONS: Record<PresetIcon, typeof Type> = {
 };
 
 const CATEGORY_ICONS: Record<PresetCategory, typeof Type> = {
+  blocks: Blocks,
   text: Type,
   math: Calculator,
   vietnamese: BookOpen,
@@ -197,7 +199,15 @@ export function Sidebar({
   }, [search]);
 
   const grouped = useMemo(() => {
-    const categories: PresetCategory[] = ['text', 'math', 'vietnamese', 'image', 'lines', 'table'];
+    const categories: PresetCategory[] = [
+      'blocks',
+      'text',
+      'math',
+      'vietnamese',
+      'image',
+      'lines',
+      'table',
+    ];
     return categories
       .map((category) => ({
         category,

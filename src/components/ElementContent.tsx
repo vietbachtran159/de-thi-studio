@@ -406,6 +406,19 @@ function ImageContent({ element }: { element: ImageElement }) {
           listening={false}
         />
       )}
+      {!image && element.width > 24 && element.height > 16 && (
+        <Text
+          x={1}
+          y={element.height / 2 + 3.2}
+          width={element.width - 2}
+          text="Nhấp đúp để chọn ảnh"
+          fontFamily="Be Vietnam Pro"
+          fontSize={Math.min(2.4, element.width / 18)}
+          fill="#94a3b8"
+          align="center"
+          listening={false}
+        />
+      )}
       {image && (
         <KonvaImage
           image={image}

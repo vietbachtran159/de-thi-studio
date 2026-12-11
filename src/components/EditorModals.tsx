@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Minus, Plus, Table2, X } from 'lucide-react';
+import { FileText, Keyboard, LayoutTemplate, Minus, Plus, Table2, X } from 'lucide-react';
 import type { TableElement, TextElement } from '../types';
+import { EXAM_TEMPLATES } from '../data/templates';
 
 function ModalFrame({
   children,
@@ -257,6 +258,65 @@ const shortcutGroups: Array<{ title: string; items: Array<[string, string]> }> =
     ],
   },
 ];
+
+export function TemplateModal({
+  onClose,
+  onPick,
+}: {
+  onClose: () => void;
+  onPick: (templateId: string) => void;
+}) {
+  return (
+    <ModalFrame onClose={onClose} label="Mẫu đề có sẵn" width="820px">
+      <div className="modal-header">
+        <div>
+          <span className="eyebrow">Thư viện mẫu</span>
+          <h2>
+            <LayoutTemplate size={18} /> Mẫu đề có sẵn
+          </h2>
+        </div>
+        <button type="button" className="icon-button" onClick={onClose}>
+          <X size={17} />
+        </button>
+      </div>
+      <p className="template-intro">
+        Chèn nguyên bộ trang A4 đã dựng sẵn vào đề hiện tại, sau đó chỉ cần nhấp đúp để thay
+        chữ, tên trường và tải ảnh vào các khung có sẵn.
+      </p>
+      <div className="template-grid">
+        {EXAM_TEMPLATES.map((template) => (
+          <article className="template-card" key={template.id}>
+            <div className="template-card-top">
+              <span className="template-icon">
+                <FileText size={19} />
+              </span>
+              <span className="template-pages">{template.pageCount} trang A4</span>
+            </div>
+            <h3>{template.name}</h3>
+            <p>{template.description}</p>
+            <ul>
+              {template.highlights.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="primary-button template-insert"
+              onClick={() => onPick(template.id)}
+            >
+              Chèn vào đề
+            </button>
+          </article>
+        ))}
+      </div>
+      <div className="modal-footer">
+        <span className="modal-footnote">
+          Mẫu được thêm thành trang mới và có thể hoàn tác bằng Ctrl/⌘ + Z.
+        </span>
+      </div>
+    </ModalFrame>
+  );
+}
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
   return (

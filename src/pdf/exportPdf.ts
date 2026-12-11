@@ -664,7 +664,22 @@ async function renderImageFrame(element: ImageElement): Promise<Uint8Array> {
 }
 
 async function drawImageElement(page: PDFPage, element: ImageElement, ctx: PdfContext) {
-  if (!element.src) return;
+  if (!element.src) {
+    const topLeft = localToPdf(element, 0, 0);
+    page.drawSvgPath(roundedRectPath(element.width * S, element.height * S, element.borderRadius * S), {
+      x: topLeft.x,
+      y: topLeft.y,
+      scale: 1,
+      rotate: degrees(-element.rotation),
+      color: rgb(0.98, 0.98, 0.99),
+      opacity: element.opacity,
+      borderColor: pdfColor(element.stroke),
+      borderWidth: Math.max(0.5, element.strokeWidth),
+      borderDashArray: pdfDash(strokeDash(element.borderStyle)),
+      borderOpacity: element.opacity,
+    });
+    return;
+  }
   const anchor = localToPdf(element, 0, element.height);
   const bytes = await renderImageFrame(element);
   const image = await ctx.pdf.embedPng(bytes);

@@ -876,6 +876,12 @@ export function Inspector({
                   <ImageUp size={16} />
                   {single.src ? 'Thay ảnh khác' : 'Chọn ảnh từ máy tính'}
                 </button>
+                {!single.src && (
+                  <p className="field-hint">
+                    Nhấp đúp khung trên trang để chọn ảnh, hoặc chọn khung rồi bấm thẻ “Tải ảnh
+                    từ máy tính” trong thư viện.
+                  </p>
+                )}
                 <label className="field">
                   <span>Cách lấp khung</span>
                   <select

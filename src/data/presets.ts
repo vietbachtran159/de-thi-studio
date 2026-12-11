@@ -1,15 +1,23 @@
-import type {
-  ExamElement,
-  FontFamily,
-  ImageElement,
-  PatternElement,
-  PresetCategory,
-  ShapeElement,
-  TableElement,
-  TextElement,
-  TextStyle,
-} from '../types';
+import type { ExamElement, FontFamily, PresetCategory } from '../types';
 import { uid } from '../utils';
+import {
+  makeEmptyImage,
+  makePattern as pattern,
+  makeShape as shape,
+  makeTable as table,
+  makeText as text,
+} from './elementFactory';
+import {
+  connectBlock,
+  fillFourBlock,
+  fillTwoBlock,
+  handwritingGrid,
+  headerBlock,
+  matchImagesBlock,
+  readFrameBlock,
+  scoreTableBlock,
+  wordOrderBlock,
+} from './viBlocks';
 
 export type PresetIcon =
   | 'heading'
@@ -62,6 +70,7 @@ export interface Preset {
 }
 
 export const CATEGORY_LABELS: Record<PresetCategory, { title: string; subtitle: string }> = {
+  blocks: { title: 'Khối mẫu đề', subtitle: 'Bố cục dựng sẵn – chỉ thay chữ' },
   text: { title: 'Văn bản', subtitle: 'Tiêu đề, câu hỏi, đoạn văn' },
   math: { title: 'Toán học', subtitle: 'Phép tính và bài toán' },
   vietnamese: { title: 'Tiếng Việt', subtitle: 'Đọc hiểu, chính tả, tập viết' },
@@ -69,130 +78,6 @@ export const CATEGORY_LABELS: Record<PresetCategory, { title: string; subtitle: 
   lines: { title: 'Dòng kẻ', subtitle: 'Ô ly, dòng kẻ và vùng viết' },
   table: { title: 'Bảng', subtitle: 'Bảng tính và bảng điền đáp án' },
 };
-
-const baseStyle: TextStyle = {
-  fontFamily: 'Be Vietnam Pro',
-  fontSize: 11,
-  bold: false,
-  italic: false,
-  underline: false,
-  color: '#1f2937',
-  align: 'left',
-  verticalAlign: 'top',
-  lineHeight: 1.45,
-  letterSpacing: 0,
-  padding: 0,
-  margin: 0,
-};
-
-const base = (pageId: string, x: number, y: number, width: number, height: number, name: string) => ({
-  id: uid(),
-  pageId,
-  x,
-  y,
-  width,
-  height,
-  rotation: 0,
-  opacity: 1,
-  locked: false,
-  name,
-});
-
-function text(
-  pageId: string,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  content: string,
-  name: string,
-  style: Partial<TextStyle> = {},
-): TextElement {
-  return {
-    ...base(pageId, x, y, width, height, name),
-    type: 'text',
-    content,
-    style: { ...baseStyle, ...style },
-  };
-}
-
-function pattern(
-  pageId: string,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  kind: PatternElement['pattern'],
-  name: string,
-  overrides: Partial<PatternElement> = {},
-): PatternElement {
-  return {
-    ...base(pageId, x, y, width, height, name),
-    type: 'pattern',
-    pattern: kind,
-    color: '#64748b',
-    strokeWidth: 0.7,
-    gap: 8,
-    background: 'transparent',
-    ...overrides,
-  };
-}
-
-function shape(
-  pageId: string,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  kind: ShapeElement['shape'],
-  name: string,
-  overrides: Partial<ShapeElement> = {},
-): ShapeElement {
-  return {
-    ...base(pageId, x, y, width, height, name),
-    type: 'shape',
-    shape: kind,
-    fill: 'transparent',
-    stroke: '#64748b',
-    strokeWidth: 1,
-    borderStyle: 'solid',
-    borderRadius: 0,
-    ...overrides,
-  };
-}
-
-function table(
-  pageId: string,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  rows: number,
-  cols: number,
-  cells: string[][],
-  name: string,
-  overrides: Partial<TableElement> = {},
-): TableElement {
-  return {
-    ...base(pageId, x, y, width, height, name),
-    type: 'table',
-    rows,
-    cols,
-    cells,
-    header: false,
-    fontFamily: 'Be Vietnam Pro',
-    fontSize: 10,
-    bold: false,
-    color: '#1f2937',
-    borderColor: '#64748b',
-    strokeWidth: 0.8,
-    headerFill: '#f1f5f9',
-    cellPadding: 1.5,
-    align: 'left',
-    verticalAlign: 'middle',
-    ...overrides,
-  };
-}
 
 function blankTable(rows: number, cols: number): string[][] {
   return Array.from({ length: rows }, () => Array.from({ length: cols }, () => ''));
@@ -214,6 +99,98 @@ function cleanPosition(value: number): number {
 }
 
 export const PRESETS: Preset[] = [
+  // ---------------------------- Khối mẫu đề ----------------------------
+  {
+    id: 'block-header',
+    label: 'Đầu đề & thông tin',
+    hint: 'Trường, họ tên, ngày thi, tên đề',
+    category: 'blocks',
+    icon: 'heading',
+    width: 180,
+    height: 34,
+    build: (pageId, x, y, groupId) => grouped(headerBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-scoreboard',
+    label: 'Bảng điểm – nhận xét',
+    hint: 'Điểm đọc, viết, chung và lời phê',
+    category: 'blocks',
+    icon: 'table',
+    width: 180,
+    height: 22,
+    build: (pageId, x, y, groupId) => grouped(scoreTableBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-match-images',
+    label: 'Nối từ với hình',
+    hint: '4 khung ảnh + 4 ô từ để nối',
+    category: 'blocks',
+    icon: 'link',
+    width: 180,
+    height: 60,
+    build: (pageId, x, y, groupId) => grouped(matchImagesBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-fill-four',
+    label: 'Điền từ dưới 4 hình',
+    hint: '4 khung ảnh + 4 ô điền ng/ngh',
+    category: 'blocks',
+    icon: 'fill',
+    width: 180,
+    height: 44,
+    build: (pageId, x, y, groupId) => grouped(fillFourBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-fill-two',
+    label: 'Điền câu dưới 2 hình',
+    hint: '2 khung ảnh + 2 câu chỗ chấm',
+    category: 'blocks',
+    icon: 'fill',
+    width: 180,
+    height: 44,
+    build: (pageId, x, y, groupId) => grouped(fillTwoBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-read-frame',
+    label: 'Khung bài đọc',
+    hint: 'Khung nét đứt + tên bài + đoạn văn',
+    category: 'blocks',
+    icon: 'book',
+    width: 180,
+    height: 44,
+    build: (pageId, x, y, groupId) => grouped(readFrameBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-connect',
+    label: 'Nối câu hai cột',
+    hint: '4 ô từ để nối trái – phải',
+    category: 'blocks',
+    icon: 'link',
+    width: 180,
+    height: 32,
+    build: (pageId, x, y, groupId) => grouped(connectBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-word-order',
+    label: 'Sắp xếp từ thành câu',
+    hint: 'Các từ cho sẵn + ô ly viết',
+    category: 'blocks',
+    icon: 'sentence',
+    width: 180,
+    height: 38,
+    build: (pageId, x, y, groupId) => grouped(wordOrderBlock(pageId, x, y), groupId),
+  },
+  {
+    id: 'block-handwriting',
+    label: 'Ô ly viết chữ',
+    hint: 'Lưới ô ly 5 mm để luyện viết',
+    category: 'blocks',
+    icon: 'grid',
+    width: 180,
+    height: 25,
+    build: (pageId, x, y, groupId) => grouped([handwritingGrid(pageId, x, y)], groupId),
+  },
+
   // ---------------------------- Văn bản ----------------------------
   {
     id: 'text-title',
@@ -747,7 +724,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'image-square',
     label: 'Khung vuông',
-    hint: 'Khung ảnh vuông',
+    hint: 'Khung ảnh vuông – nhấp đúp để chọn ảnh',
     category: 'image',
     icon: 'square',
     width: 42,
@@ -755,11 +732,9 @@ export const PRESETS: Preset[] = [
     build: (pageId, x, y, groupId) =>
       grouped(
         [
-          shape(pageId, x, y, 42, 42, 'rect', 'Khung vuông', {
-            stroke: '#94a3b8',
-            borderStyle: 'dashed',
-            fill: '#f8fafc',
-            borderRadius: 2,
+          makeEmptyImage(pageId, x, y, 42, 42, 'Khung ảnh vuông', {
+            stroke: '#64748b',
+            borderRadius: 1,
           }),
         ],
         groupId,
@@ -768,7 +743,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'image-circle',
     label: 'Khung tròn',
-    hint: 'Khung ảnh hình tròn',
+    hint: 'Khung ảnh tròn – nhấp đúp để chọn ảnh',
     category: 'image',
     icon: 'circle',
     width: 42,
@@ -776,10 +751,9 @@ export const PRESETS: Preset[] = [
     build: (pageId, x, y, groupId) =>
       grouped(
         [
-          shape(pageId, x, y, 42, 42, 'ellipse', 'Khung tròn', {
-            stroke: '#94a3b8',
-            borderStyle: 'dashed',
-            fill: '#f8fafc',
+          makeEmptyImage(pageId, x, y, 42, 42, 'Khung ảnh tròn', {
+            stroke: '#64748b',
+            borderRadius: 21,
           }),
         ],
         groupId,
@@ -788,7 +762,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'image-rect',
     label: 'Khung chữ nhật',
-    hint: 'Khung ảnh chữ nhật',
+    hint: 'Khung ảnh chữ nhật – nhấp đúp để chọn ảnh',
     category: 'image',
     icon: 'rect',
     width: 64,
@@ -796,11 +770,9 @@ export const PRESETS: Preset[] = [
     build: (pageId, x, y, groupId) =>
       grouped(
         [
-          shape(pageId, x, y, 64, 42, 'rect', 'Khung chữ nhật', {
-            stroke: '#94a3b8',
-            borderStyle: 'dashed',
-            fill: '#f8fafc',
-            borderRadius: 2,
+          makeEmptyImage(pageId, x, y, 64, 42, 'Khung ảnh chữ nhật', {
+            stroke: '#64748b',
+            borderRadius: 1,
           }),
         ],
         groupId,
@@ -809,7 +781,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'image-free',
     label: 'Khung ảnh tự do',
-    hint: 'Khung ảnh kéo tự do',
+    hint: 'Kéo tự do, nhấp đúp để đưa ảnh vào khung',
     category: 'image',
     icon: 'image',
     width: 78,
@@ -817,12 +789,10 @@ export const PRESETS: Preset[] = [
     build: (pageId, x, y, groupId) =>
       grouped(
         [
-          shape(pageId, x, y, 78, 58, 'rect', 'Khung ảnh tự do', {
+          makeEmptyImage(pageId, x, y, 78, 58, 'Khung ảnh tự do', {
             stroke: '#94a3b8',
             borderStyle: 'dashed',
-            fill: '#f8fafc',
             borderRadius: 2,
-            placeholder: 'photo',
           }),
         ],
         groupId,
@@ -840,16 +810,11 @@ export const PRESETS: Preset[] = [
     build: (pageId, x, y, groupId) =>
       grouped(
         [
-          {
-            ...base(pageId, x, y, 80, 60, 'Hình ảnh'),
-            type: 'image',
-            src: '',
-            fit: 'contain',
+          makeEmptyImage(pageId, x, y, 80, 60, 'Hình ảnh', {
             stroke: '#cbd5e1',
             strokeWidth: 0.5,
-            borderStyle: 'solid',
             borderRadius: 2,
-          } as ImageElement,
+          }),
         ],
         groupId,
       ),
