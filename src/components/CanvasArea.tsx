@@ -214,7 +214,7 @@ export function CanvasArea({
     return () => el.removeEventListener('wheel', handler);
   }, [zoom, onZoomChange]);
 
-  useEffect(() => {
+  const syncTransformer = useCallback(() => {
     const tr = transformerRef.current;
     if (!tr) return;
     const nodes = selectedRef.current
@@ -226,7 +226,12 @@ export function CanvasArea({
       .filter((node): node is Konva.Group => Boolean(node));
     tr.nodes(nodes);
     tr.getLayer()?.batchDraw();
-  }, [doc.elements, selectedIds, zoom]);
+  }, []);
+
+  useEffect(() => {
+    if (dragRef.current) return;
+    syncTransformer();
+  }, [doc.elements, selectedIds, zoom, syncTransformer]);
 
   useEffect(() => {
     if (fontsReady) stageRef.current?.batchDraw();
@@ -256,6 +261,7 @@ export function CanvasArea({
   const beginDrag = useCallback(
     (event: Konva.KonvaEventObject<DragEvent>, element: ExamElement) => {
       if (element.locked) return;
+      if (dragRef.current) return;
       const currentNode = event.target as Konva.Group;
       const isAlreadySelected = selectedRef.current.includes(element.id);
       const ids = isAlreadySelected
@@ -293,7 +299,13 @@ export function CanvasArea({
         selectionIds: ids,
       };
       currentNode.moveToTop();
-      if (transformerRef.current) transformerRef.current.visible(false);
+      // Transformer proxies drags of every selected node; detach it while we
+      // move the selection ourselves so the nodes don't fight over positions.
+      const tr = transformerRef.current;
+      if (tr) {
+        tr.nodes([]);
+        tr.visible(false);
+      }
     },
     [expandGroup, onSelect, pageIndexById],
   );
@@ -370,6 +382,7 @@ export function CanvasArea({
     (event: Konva.KonvaEventObject<DragEvent>) => {
       const drag = dragRef.current;
       if (!drag) return;
+      if (event.target.id() !== drag.activeId) return;
       const node = event.target as Konva.Group;
       const activeStart = drag.startPositions[drag.activeId];
       if (!activeStart) return;
@@ -407,10 +420,15 @@ export function CanvasArea({
   const endDrag = useCallback(
     (event: Konva.KonvaEventObject<DragEvent>) => {
       const drag = dragRef.current;
+      if (!drag) return;
+      if (event.target.id() !== drag.activeId) return;
       dragRef.current = null;
       setGuides(null);
-      if (transformerRef.current) transformerRef.current.visible(true);
-      if (!drag) return;
+      const tr = transformerRef.current;
+      if (tr) {
+        tr.visible(true);
+        syncTransformer();
+      }
 
       const activeNode = nodeRefs.current[drag.activeId];
       const activeStart = drag.startPositions[drag.activeId];
@@ -452,7 +470,7 @@ export function CanvasArea({
         onFocusPage(targetPage.id);
       }
     },
-    [onCommitUpdates, onFocusPage, pageTop],
+    [onCommitUpdates, onFocusPage, pageTop, syncTransformer],
   );
 
   const handleTransformEnd = useCallback(() => {
